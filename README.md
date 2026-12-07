@@ -20,7 +20,7 @@ Nya features a floating screen, allowing Nya to be accessed outside of the gamep
 
 **Note: I don't own any of these sources so I can't guarantee the images will always be appropriate**
 
-- [Waifu.Pics](https://waifu.pics/)
+- [nekos.best](https://nekos.best/)
 - [Nekos.Life](https://nekos.life/)
 - [BocchiTheAPI](https://bocchi.pixelboom.dev/)
 - [Local Files](#local-files)

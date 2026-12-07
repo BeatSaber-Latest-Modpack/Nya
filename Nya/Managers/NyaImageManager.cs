@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using BeatSaberMarkupLanguage;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Nya.Configuration;
 using Nya.Entries;
@@ -124,7 +125,18 @@ namespace Nya.Managers
                         case ImageSourceEntry.ResponseTypeEnum.URL:
                             var httpResponse = await _webUtils.GetAsync(url, cancellationToken.Value);
                             var jsonObject = await _webUtils.ParseWebResponse<JObject>(httpResponse!);
-                            if (jsonObject is not null && jsonObject.TryGetValue(imageSource.UrlResponseEntry!, out var imageUrl))
+                            // SelectToken supports JSON paths (e.g. "results[0].url") as well as plain top-level keys (e.g. "url")
+                            JToken? imageUrl = null;
+                            try
+                            {
+                                imageUrl = jsonObject?.SelectToken(imageSource.UrlResponseEntry!);
+                            }
+                            catch (JsonException e)
+                            {
+                                _siraLog.Error($"Invalid UrlResponseEntry path '{imageSource.UrlResponseEntry}': {e.Message}");
+                            }
+
+                            if (imageUrl is not null && imageUrl.Type == JTokenType.String)
                             {
                                 _siraLog.Info(imageUrl.ToString());
                                 var urlResponse = await _webUtils.GetAsync(imageUrl.ToString(), cancellationToken.Value);

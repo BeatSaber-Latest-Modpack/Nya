@@ -82,7 +82,7 @@ namespace Nya.UI.ViewControllers.NyaViewControllers
             }
         }
 
-        private void MenuActivated(GameScenesManager.SceneTransitionType sceneTransitionType, ScenesTransitionSetupDataSO transitionSetupData, DiContainer diContainer)
+        private void MenuActivated(GameScenesManager.SceneTransitionType sceneTransitionType, ScenesTransitionSetupData transitionSetupData, DiContainer diContainer)
         {
             _gameScenesManager.transitionDidFinishEvent -= MenuActivated;
 
@@ -111,7 +111,7 @@ namespace Nya.UI.ViewControllers.NyaViewControllers
             });*/
         }
         
-        private void MenuDeactivated(GameScenesManager.SceneTransitionType sceneTransitionType, ScenesTransitionSetupDataSO transitionSetupData, DiContainer diContainer)
+        private void MenuDeactivated(GameScenesManager.SceneTransitionType sceneTransitionType, ScenesTransitionSetupData transitionSetupData, DiContainer diContainer)
         {
             _gameScenesManager.transitionDidFinishEvent -= MenuDeactivated;
             
