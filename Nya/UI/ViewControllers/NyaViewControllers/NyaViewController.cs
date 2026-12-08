@@ -101,7 +101,13 @@ namespace Nya.UI.ViewControllers.NyaViewControllers
         private async void NyaImageManagerOnNyaImageChanged(object sender, EventArgs e)
         {
             _siraLog.Info($"Received new Nya image");
-            
+
+            // The view may not have been parsed yet; NyaPostParse loads the current image when it is.
+            if (NyaImage == null)
+            {
+                return;
+            }
+
             Action callback = () => UnityMainThreadTaskScheduler.Factory.StartNew(NyaButtonCooldown);
             
             if (AutoNyaActive)
