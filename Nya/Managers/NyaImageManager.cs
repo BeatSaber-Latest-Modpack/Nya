@@ -141,13 +141,12 @@ namespace Nya.Managers
                                 _siraLog.Info(imageUrl.ToString());
                                 var urlResponse = await _webUtils.GetAsync(imageUrl.ToString(), cancellationToken.Value);
 
-                                if (urlResponse is null)
+                                if (!IsSuccessfulImageResponse(urlResponse, imageUrl.ToString(), cancellationToken.Value))
                                 {
-                                    _siraLog.Error("Failed to get image from URL");
                                     return;
                                 }
                                 
-                                newImageBytes = await urlResponse.ReadAsByteArrayAsync();
+                                newImageBytes = await urlResponse!.ReadAsByteArrayAsync();
                                 spritePath = imageUrl.ToString();
                             }
                             else
@@ -166,17 +165,23 @@ namespace Nya.Managers
                         case ImageSourceEntry.ResponseTypeEnum.Image:
                             var imageResponse = await _webUtils.GetAsync(url, cancellationToken.Value);
                             
-                            if (imageResponse is null)
+                            if (!IsSuccessfulImageResponse(imageResponse, url, cancellationToken.Value))
                             {
-                                _siraLog.Error("Failed to get image from URL");
                                 return;
                             }
 
-                            newImageBytes = await imageResponse.ReadAsByteArrayAsync();
+                            newImageBytes = await imageResponse!.ReadAsByteArrayAsync();
                             var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmssfff");
                             spritePath = $"image_{timestamp}.png";
                             break;
                     }
+                }
+                
+                if (newImageBytes == null || newImageBytes.Length == 0)
+                {
+                    _siraLog.Warn($"Received empty image data from {spritePath}");
+                    SetErrorSprite();
+                    return;
                 }
                 
                 SetNyaImageInfo(newImageBytes, spritePath);
@@ -188,6 +193,31 @@ namespace Nya.Managers
             }
         }
         
+        private bool IsSuccessfulImageResponse(SiraUtil.Web.IHttpResponse? response, string url, CancellationToken cancellationToken)
+        {
+            if (response is null)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    _siraLog.Info($"Image request to {url} was cancelled");
+                    return false;
+                }
+                
+                _siraLog.Error($"Failed to get image from {url}");
+                SetErrorSprite();
+                return false;
+            }
+
+            if (!response.Successful)
+            {
+                _siraLog.Error($"Unsuccessful response when requesting image from {url}. Status code: {response.Code}");
+                SetErrorSprite();
+                return false;
+            }
+
+            return true;
+        }
+        
         private void SetNyaImageInfo(byte[] imageBytes, string imageUrl)
         {
             NyaImageInfo = new NyaImageInfo(imageBytes, imageUrl);
@@ -195,23 +225,37 @@ namespace Nya.Managers
         
         private async void SetErrorSprite()
         {
-            var assembly = Assembly.GetExecutingAssembly();
-            using (var stream = assembly.GetManifestResourceStream("Nya.Resources.Chocola_Dead.png"))
+            try
             {
-                using (var memoryStream = new MemoryStream())
+                var assembly = Assembly.GetExecutingAssembly();
+                using (var stream = assembly.GetManifestResourceStream("Nya.Resources.Chocola_Dead.png"))
                 {
-                    await stream!.CopyToAsync(memoryStream);
-                    SetNyaImageInfo(memoryStream.ToArray(), "Chocola_Dead.png");
+                    using (var memoryStream = new MemoryStream())
+                    {
+                        await stream!.CopyToAsync(memoryStream);
+                        SetNyaImageInfo(memoryStream.ToArray(), "Chocola_Dead.png");
+                    }
                 }
+
+                _siraLog.Warn("Error sprite set");
+                ErrorSpriteLoaded?.Invoke(this, EventArgs.Empty);
             }
-            
-            _siraLog.Warn("Error sprite set");
-            ErrorSpriteLoaded?.Invoke(this, EventArgs.Empty);
+            catch (Exception e)
+            {
+                _siraLog.Error(e);
+            }
         }
 
         public async void Initialize()
         {
-            await RequestNewNyaImage();
+            try
+            {
+                await RequestNewNyaImage();
+            }
+            catch (Exception e)
+            {
+                _siraLog.Error(e);
+            }
         }
     }
 }

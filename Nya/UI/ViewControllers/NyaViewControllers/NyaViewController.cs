@@ -35,7 +35,7 @@ namespace Nya.UI.ViewControllers.NyaViewControllers
             _siraLog = siraLog;
             _imageUtils = imageUtils;
             PluginConfig = pluginConfig;
-            _autoNyaTicker = new AutoNyaTicker(nyaImageManager);
+            _autoNyaTicker = new AutoNyaTicker(siraLog, nyaImageManager);
             _tickableManager = tickableManager;
             _nyaImageManager = nyaImageManager;
         }
@@ -84,9 +84,17 @@ namespace Nya.UI.ViewControllers.NyaViewControllers
         [UIAction("nya-click")]
         protected async void NyaClicked()
         {
-            SetNyaButtonsInteractability(false);
-            _lastNyaPressedTime = DateTime.UtcNow;
-            await _nyaImageManager.RequestNewNyaImage();
+            try
+            {
+                SetNyaButtonsInteractability(false);
+                _lastNyaPressedTime = DateTime.UtcNow;
+                await _nyaImageManager.RequestNewNyaImage();
+            }
+            catch (Exception e)
+            {
+                _siraLog.Error(e);
+                SetNyaButtonsInteractability(true);
+            }
         }
 
         [UIAction("nya-auto-clicked")]
@@ -99,6 +107,19 @@ namespace Nya.UI.ViewControllers.NyaViewControllers
         #endregion actions
 
         private async void NyaImageManagerOnNyaImageChanged(object sender, EventArgs e)
+        {
+            try
+            {
+                await OnNyaImageChanged();
+            }
+            catch (Exception exception)
+            {
+                // async void: never let exceptions escape to Unity's synchronization context
+                _siraLog.Error(exception);
+            }
+        }
+
+        private async Task OnNyaImageChanged()
         {
             _siraLog.Info($"Received new Nya image");
 
@@ -143,17 +164,25 @@ namespace Nya.UI.ViewControllers.NyaViewControllers
 
         private async void NyaButtonCooldown()
         {
-            if (AutoNyaActive)
+            try
             {
-                return;
+                if (AutoNyaActive)
+                {
+                    return;
+                }
+
+                var enableTime = _lastNyaPressedTime.AddSeconds(1.25f);
+                await Task.Delay((int) Math.Max(0, (enableTime - DateTime.UtcNow).TotalMilliseconds));
+
+                SetNyaButtonsInteractability(false);
+                await Task.Delay(TimeSpan.FromSeconds(NyaButtonCooldownTime));
+                SetNyaButtonsInteractability(true);
             }
-            
-            var enableTime = _lastNyaPressedTime.AddSeconds(1.25f);
-            await Task.Delay((int) Math.Max(0, (enableTime - DateTime.UtcNow).TotalMilliseconds));
-            
-            SetNyaButtonsInteractability(false);
-            await Task.Delay(TimeSpan.FromSeconds(NyaButtonCooldownTime));
-            SetNyaButtonsInteractability(true);
+            catch (Exception e)
+            {
+                // Buttons may have been destroyed (e.g. scene change) while waiting
+                _siraLog.Debug(e);
+            }
         }
 
         protected void ToggleAutoNya(bool active)
@@ -203,11 +232,12 @@ namespace Nya.UI.ViewControllers.NyaViewControllers
             public CancellationTokenSource CancellationTokenSource = null!;
             public static DateTime LastNyaTime = DateTime.Now;
             
+            private readonly SiraLog _siraLog;
             private readonly NyaImageManager _nyaImageManager;
 
-
-            public AutoNyaTicker(NyaImageManager nyaImageManager)
+            public AutoNyaTicker(SiraLog siraLog, NyaImageManager nyaImageManager)
             {
+                _siraLog = siraLog;
                 _nyaImageManager = nyaImageManager;
             }
 
@@ -216,7 +246,16 @@ namespace Nya.UI.ViewControllers.NyaViewControllers
                 if (LastNyaTime.TimeOfDay < DateTime.Now.TimeOfDay && !ImageLoading)
                 {
                     ImageLoading = true;
-                    await _nyaImageManager.RequestNewNyaImage(CancellationTokenSource.Token);
+                    try
+                    {
+                        await _nyaImageManager.RequestNewNyaImage(CancellationTokenSource.Token);
+                    }
+                    catch (Exception e)
+                    {
+                        _siraLog.Error(e);
+                        LastNyaTime = DateTime.Now.AddSeconds(5);
+                        ImageLoading = false;
+                    }
                 }
             }
         }
