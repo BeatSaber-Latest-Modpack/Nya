@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -17,6 +18,8 @@ namespace Nya.Utils
     internal class ImageUtils
     {
         private Material? _uiRoundEdgeMaterial;
+
+        private readonly Dictionary<ImageView, NyaImageInfo> _latestRequests = new Dictionary<ImageView, NyaImageInfo>();
         
         private readonly SiraLog _siraLog;
         private readonly PluginConfig _pluginConfig;
@@ -91,6 +94,7 @@ namespace Nya.Utils
                 return false;
             }
 
+            _latestRequests[imageView] = imageInfo;
             var imageName = imageView.name;
             _siraLog.Info($"{imageName} attempting to load sprite {imageInfo.GetFileName()}");
 
@@ -99,7 +103,7 @@ namespace Nya.Utils
             if (imageInfo.IsAnimated())
             {
                 var animationData = await AnimationLoader.ProcessGifAsync(imageInfo.ImageBytes);
-                if (imageView == null)
+                if (!IsCurrentRequest(imageView, imageInfo, imageName))
                 {
                     return false;
                 }
@@ -117,7 +121,7 @@ namespace Nya.Utils
             else
             {
                 var sprite = await Utilities.LoadSpriteAsync(imageInfo.ImageBytes);
-                if (imageView == null || sprite == null)
+                if (!IsCurrentRequest(imageView, imageInfo, imageName) || sprite == null)
                 {
                     return false;
                 }
@@ -130,7 +134,25 @@ namespace Nya.Utils
                 imageView.sprite = sprite;
             }
 
+            _latestRequests.Remove(imageView);
             _siraLog.Info($"{imageName} sprite loaded: {imageInfo.GetFileName()}");
+            return true;
+        }
+
+        private bool IsCurrentRequest(ImageView imageView, NyaImageInfo imageInfo, string imageName)
+        {
+            if (imageView == null)
+            {
+                _latestRequests.Remove(imageView!);
+                return false;
+            }
+
+            if (_latestRequests.TryGetValue(imageView, out var latest) && !ReferenceEquals(latest, imageInfo))
+            {
+                _siraLog.Debug($"{imageName}: discarding {imageInfo.GetFileName()}, a newer image was requested");
+                return false;
+            }
+
             return true;
         }
     }
