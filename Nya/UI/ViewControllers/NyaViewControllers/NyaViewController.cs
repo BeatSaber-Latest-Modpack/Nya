@@ -101,7 +101,12 @@ namespace Nya.UI.ViewControllers.NyaViewControllers
         private async void NyaImageManagerOnNyaImageChanged(object sender, EventArgs e)
         {
             _siraLog.Info($"Received new Nya image");
-            
+
+            if (NyaImage == null)
+            {
+                return;
+            }
+
             Action callback = () => UnityMainThreadTaskScheduler.Factory.StartNew(NyaButtonCooldown);
             
             if (AutoNyaActive)
